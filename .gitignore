@@ -1,0 +1,17 @@
+# Secrets
+.env
+*.env
+*.key
+*.pem
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# Generated
+graph.mmd
