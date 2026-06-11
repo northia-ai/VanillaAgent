@@ -1,114 +1,114 @@
 ================================================================================
-  VanillaAgent — Receita de Agente LangGraph
+  VanillaAgent — LangGraph Agent Template
 ================================================================================
 
-O VanillaAgent é um agente didático e genérico construído sobre LangGraph.
-Seu objetivo é servir como ponto de partida (template) para novos agentes,
-demonstrando os padrões de estrutura, fluxo e integração com LLM.
+VanillaAgent is a generic reference agent built on LangGraph.
+It serves as a starting point (template) for new agents, demonstrating
+patterns for structure, graph flow, and LLM integration.
 
 
 --------------------------------------------------------------------------------
-  ESTRUTURA DE DIRETÓRIOS
+  DIRECTORY STRUCTURE
 --------------------------------------------------------------------------------
 
 VanillaAgent/
 ├── agents/
 │   └── vanilla_agent/
 │       ├── graph/
-│       │   ├── builder.py              # Monta e compila o StateGraph
+│       │   ├── builder.py              # Builds and compiles the StateGraph
 │       │   └── nodes/
-│       │       ├── context_node.py     # Nó de pré-processamento (sem LLM)
-│       │       └── vanilla_agent_node.py  # Nó principal do agente (LLM)
+│       │       ├── context_node.py     # Pre-processing node (no LLM)
+│       │       └── vanilla_agent_node.py  # Main agent node (LLM)
 │       ├── prompts/
-│       │   └── vanilla_agent_prompt.py # Prompt XML em 5 seções
+│       │   └── vanilla_agent_prompt.py # XML prompt in 5 sections
 │       ├── schemas/
-│       │   └── vanilla_agent_schemas.py  # State e AgentOutput (Pydantic)
+│       │   └── vanilla_agent_schemas.py  # State and AgentOutput (Pydantic)
 │       └── tools/
-│           └── vanilla_agent_tool.py   # Ferramentas disponíveis ao agente
+│           └── vanilla_agent_tool.py   # Tools available to the agent
 ├── common/
-│   └── settings.py       # Configurações via .env (pydantic-settings)
-├── .env                  # Credenciais (nunca commitar)
-├── requirements.txt      # Dependências Python
-└── run_vanilla_agent.py  # Script de execução e teste
+│   └── settings.py       # Configuration via .env (pydantic-settings)
+├── .env                  # Credentials (never commit)
+├── requirements.txt      # Python dependencies
+└── run_vanilla_agent.py  # Execution and test script
 
 
 --------------------------------------------------------------------------------
-  FLUXO DE EXECUÇÃO
+  EXECUTION FLOW
 --------------------------------------------------------------------------------
 
   START
     │
     ▼
-  context_node          ← nó de pré-processamento (sem LLM)
-    │                     define user_name no State com base em lógica local
+  context_node          ← pre-processing node (no LLM)
+    │                     sets user_name in State using local logic
     ▼
-  agent (ReAct step)    ← LLM com bind_tools()
-    │                     recebe o prompt com {user_name} preenchido
-    │                     decide se precisa chamar uma tool
-    ├─── tool_calls? ──► vanilla_agent_tools  ← ToolNode executa a tool
+  agent (ReAct step)    ← LLM with bind_tools()
+    │                     receives prompt with {user_name} filled in
+    │                     decides whether a tool call is needed
+    ├─── tool_calls? ──► vanilla_agent_tools  ← ToolNode executes the tool
     │                          │
-    │         ◄────────────────┘  ToolMessage adicionada ao State
+    │         ◄────────────────┘  ToolMessage added to State
     │
     ▼
-  agent (Format step)   ← LLM com with_structured_output(AgentOutput)
-    │                     acionado quando a última mensagem é ToolMessage
-    │                     produz o AgentOutput estruturado final
+  agent (Format step)   ← LLM with with_structured_output(AgentOutput)
+    │                     triggered when the last message is a ToolMessage
+    │                     produces the final structured AgentOutput
     ▼
   END
 
 
 --------------------------------------------------------------------------------
-  COMPONENTES
+  COMPONENTS
 --------------------------------------------------------------------------------
 
 context_node.py
-  Nó assíncrono simples, sem LLM. Executa lógica de pré-processamento e
-  atualiza o State antes do agente rodar. Útil para carregar configurações,
-  resolver contexto do usuário, consultar banco de dados, etc.
+  Simple async node, no LLM. Runs pre-processing logic and updates the State
+  before the agent executes. Useful for loading config, resolving user context,
+  querying a database, etc.
 
 vanilla_agent_node.py
-  Contém dois elementos centrais:
+  Contains two core elements:
 
   get_agent_runnable(cfg)
-    Cria o LLM com with_structured_output(AgentOutput). Usado exclusivamente
-    no Format step para produzir a resposta final estruturada.
+    Creates the LLM with with_structured_output(AgentOutput). Used exclusively
+    in the Format step to produce the final structured response.
 
   make_agent_node(agent_runnable, cfg)
-    Factory que retorna o nó assíncrono do agente. O nó opera em dois modos:
+    Factory that returns the async agent node. The node operates in two modes:
 
-    • ReAct step  — last message NÃO é ToolMessage
-                    usa LLM com bind_tools(TOOLS)
-                    decide se chama uma tool ou responde diretamente
+    • ReAct step  — last message is NOT a ToolMessage
+                    uses LLM with bind_tools(TOOLS)
+                    decides whether to call a tool or respond directly
 
-    • Format step — last message É ToolMessage
-                    usa agent_runnable (with_structured_output)
-                    produz o AgentOutput final
+    • Format step — last message IS a ToolMessage
+                    uses agent_runnable (with_structured_output)
+                    produces the final AgentOutput
 
 vanilla_agent_prompt.py
-  Prompt estruturado em XML com 5 seções privadas (_prmpt_*) concatenadas:
-    1. <role> + <objectives>    — papel e objetivos do agente
-    2. <context>                — conceitos e conhecimento de domínio
-    3. <output_schema>          — esquema Pydantic esperado na saída
-    4. <operating_guidelines>   — tarefas e entradas
-    5. <constraints>            — restrições de comportamento
+  XML-structured prompt with 5 private sections (_prmpt_*) concatenated:
+    1. <role> + <objectives>    — agent role and objectives
+    2. <context>                — domain knowledge and concepts
+    3. <output_schema>          — expected Pydantic output schema
+    4. <operating_guidelines>   — tasks and inputs
+    5. <constraints>            — behavioral constraints
 
-  Suporta placeholders via .partial() no nó. Ex: {user_name}.
+  Supports placeholders via .partial() in the node. E.g.: {user_name}.
 
 vanilla_agent_schemas.py
-  State(MessagesState)    — estado do grafo; adicione campos de domínio aqui
-  AgentOutput(BaseModel)  — esquema do structured output do LLM
+  State(MessagesState)    — graph state; add domain fields here
+  AgentOutput(BaseModel)  — LLM structured output schema
 
 vanilla_agent_tool.py
-  Ferramentas decoradas com @tool. Cada tool deve ter docstring completa
-  (Args / Returns / Notes / Raises) pois o LangChain usa para gerar o
-  schema enviado ao LLM.
+  Tools decorated with @tool. Each tool must have a complete docstring
+  (Args / Returns / Notes / Raises) as LangChain uses it to generate
+  the schema sent to the LLM.
 
 builder.py
-  Monta o StateGraph, registra os nós e edges, compila com MemorySaver
-  (checkpointing em memória). Exporta graph.mmd (Mermaid) ao compilar.
+  Builds the StateGraph, registers nodes and edges, compiles with MemorySaver
+  (in-memory checkpointing). Exports graph.mmd (Mermaid) on compile.
 
   route_after_agent(state) → "tools" | "end"
-    Função de roteamento: verifica se a última AIMessage contém tool_calls.
+    Routing function: checks whether the last AIMessage contains tool_calls.
 
 
 --------------------------------------------------------------------------------
@@ -116,51 +116,51 @@ builder.py
 --------------------------------------------------------------------------------
 
 State (graph state):
-  messages   : list[BaseMessage]   ← gerenciado pelo add_messages reducer
-  query      : str                 ← input opcional do usuário
-  user_name  : str                 ← definido pelo context_node
+  messages   : list[BaseMessage]   ← managed by the add_messages reducer
+  query      : str                 ← optional user input
+  user_name  : str                 ← set by context_node
 
 AgentOutput (structured output):
-  name        : str   ← nome do usuário
-  profession  : str   ← profissão retornada pela tool
-  ai_response : str   ← resposta em linguagem natural ao usuário
+  name        : str   ← user's name
+  profession  : str   ← profession returned by the tool
+  ai_response : str   ← natural language response to the user
 
 
 --------------------------------------------------------------------------------
-  CONFIGURAÇÃO (.env)
+  CONFIGURATION (.env)
 --------------------------------------------------------------------------------
 
-  OPENAI_API_KEY      obrigatório
-  LANGSMITH_API_KEY   para tracing no LangSmith (opcional)
+  OPENAI_API_KEY      required
+  LANGSMITH_API_KEY   for LangSmith tracing (optional)
 
-  Variáveis setadas pelo script de execução:
+  Variables set by the run script:
   LANGCHAIN_TRACING_V2=true
   LANGCHAIN_PROJECT=VanillaAgent
 
 
 --------------------------------------------------------------------------------
-  COMO EXECUTAR
+  HOW TO RUN
 --------------------------------------------------------------------------------
 
-  # Ativar o venv local
+  # Activate the local venv
   .\.venv\Scripts\Activate.ps1
 
-  # Rodar o agente
+  # Run the agent
   python run_vanilla_agent.py
 
 
 --------------------------------------------------------------------------------
-  COMO ADAPTAR PARA UM NOVO AGENTE
+  HOW TO ADAPT FOR A NEW AGENT
 --------------------------------------------------------------------------------
 
-  1. Copie agents/vanilla_agent/ para agents/<nome_do_agente>/
-  2. Renomeie os arquivos seguindo o padrão <nome>_schemas.py, etc.
-  3. State          — adicione campos de domínio relevantes
-  4. AgentOutput    — defina os campos do structured output
-  5. Prompt         — preencha as 5 seções XML com o contexto do agente
-  6. Tool(s)        — implemente as ferramentas necessárias
-  7. context_node   — adapte ou remova o pré-processamento
-  8. builder.py     — ajuste nós, edges e roteamento se necessário
-  9. settings.py    — adicione novas variáveis de ambiente em Settings
+  1. Copy agents/vanilla_agent/ to agents/<agent_name>/
+  2. Rename files following the pattern <name>_schemas.py, etc.
+  3. State          — add relevant domain fields
+  4. AgentOutput    — define the structured output fields
+  5. Prompt         — fill in the 5 XML sections with the agent's context
+  6. Tool(s)        — implement the required tools
+  7. context_node   — adapt or remove the pre-processing logic
+  8. builder.py     — adjust nodes, edges, and routing as needed
+  9. settings.py    — add new environment variables to Settings
 
 ================================================================================
